@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaChiller</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+Thai:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --border: #1e2d40;
+    --cyan: #00e5ff;
+    --cyan-dim: rgba(0,229,255,0.12);
+    --green: #00ff88;
+    --red: #ff3d71;
+    --orange: #ffaa00;
+    --text: #cdd6f4;
+    --muted: #6b7280;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans Thai', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    color: var(--cyan);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .header p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* Connect button */
+  .btn-connect {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1.5px solid var(--cyan);
+    color: var(--cyan);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 20px;
+  }
+  .btn-connect:hover { background: var(--cyan-dim); }
+  .btn-connect.connected { border-color: var(--green); color: var(--green); }
+  .btn-connect:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Status dot */
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 24px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.err { background: var(--red); }
+
+  /* Temperature card */
+  .temp-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 28px 20px;
+    margin-bottom: 16px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .temp-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  }
+  .temp-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .temp-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 56px;
+    font-weight: 700;
+    color: var(--cyan);
+    line-height: 1;
+    transition: color 0.5s;
+  }
+  .temp-value.warm { color: var(--orange); }
+  .temp-value.hot  { color: var(--red); }
+  .temp-unit {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    color: var(--muted);
+    vertical-align: super;
+  }
+  .temp-range {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  /* MOSFET cards */
+  .mosfet-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .mosfet-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px 16px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .mosfet-card.active {
+    border-color: var(--green);
+  }
+  .mosfet-card.active::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--green);
+  }
+  .mosfet-name {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .mosfet-desc {
+    font-size: 11px;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+  .toggle-btn {
+    width: 100%;
+    padding: 10px 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .toggle-btn:hover:not(:disabled) { border-color: var(--cyan); color: var(--cyan); }
+  .toggle-btn.on {
+    background: rgba(0,255,136,0.1);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .toggle-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* Log */
+  .log {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    height: 80px;
+    overflow-y: auto;
+    line-height: 1.6;
+  }
+  .log .info { color: var(--cyan); }
+  .log .ok   { color: var(--green); }
+  .log .err  { color: var(--red); }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>🐟 AquaChiller</h1>
+    <p>Bluetooth Controller · nRF52840</p>
+  </div>
+
+  <button class="btn-connect" id="btnConnect" onclick="toggleConnect()">
+    ⬡ CONNECT BLUETOOTH
+  </button>
+
+  <div class="status-row">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">ยังไม่ได้เชื่อมต่อ</span>
+  </div>
+
+  <!-- Temperature -->
+  <div class="temp-card">
+    <div class="temp-label">🌡 อุณหภูมิน้ำ (Moving Avg)</div>
+    <div class="temp-value" id="tempVal">
+      --<span class="temp-unit">°C</span>
+    </div>
+    <div class="temp-range">เป้าหมาย: 22–26°C สำหรับกุ้งแคระ</div>
+  </div>
+
+  <!-- MOSFET controls -->
+  <div class="mosfet-grid">
+    <div class="mosfet-card" id="card1">
+      <div class="mosfet-name">MOSFET 1</div>
+      <div class="mosfet-desc">Peltier<br>ทำความเย็น</div>
+      <button class="toggle-btn" id="btn1" onclick="toggleMosfet(1)" disabled>OFF</button>
+    </div>
+    <div class="mosfet-card" id="card2">
+      <div class="mosfet-name">MOSFET 2</div>
+      <div class="mosfet-desc">ปั๊ม/พัดลม<br>ระบายความร้อน</div>
+      <button class="toggle-btn" id="btn2" onclick="toggleMosfet(2)" disabled>OFF</button>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log" id="log">
+    <span class="info">> รอการเชื่อมต่อ Bluetooth...</span><br>
+  </div>
+</div>
+
+<script>
+// BLE UUIDs — ต้องตรงกับ firmware
+const SERVICE_UUID  = "aa000001-0000-1000-8000-00805f9b34fb";
+const TEMP_UUID     = "aa000002-0000-1000-8000-00805f9b34fb";
+const MOSFET1_UUID  = "aa000003-0000-1000-8000-00805f9b34fb";
+const MOSFET2_UUID  = "aa000004-0000-1000-8000-00805f9b34fb";
+
+let device, server, tempChar, m1Char, m2Char;
+let state1 = false, state2 = false;
+let connected = false;
+
+function log(msg, type = 'info') {
+  const el = document.getElementById('log');
+  el.innerHTML += `<span class="${type}">> ${msg}</span><br>`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function setStatus(isOn, text) {
+  document.getElementById('statusDot').className = 'dot' + (isOn ? ' on' : '');
+  document.getElementById('statusText').textContent = text;
+}
+
+async function toggleConnect() {
+  if (connected) {
+    disconnect();
+  } else {
+    await connect();
+  }
+}
+
+async function connect() {
+  if (!navigator.bluetooth) {
+    alert('Web Bluetooth ไม่รองรับบน browser นี้\nใช้ Chrome หรือ Edge เท่านั้น');
+    return;
+  }
+
+  try {
+    log('กำลังค้นหา AquaChiller...', 'info');
+
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'AquaChiller' }],
+      optionalServices: [SERVICE_UUID]
+    });
+
+    device.addEventListener('gattserverdisconnected', onDisconnect);
+
+    log('พบอุปกรณ์ กำลังเชื่อมต่อ...', 'info');
+    server = await device.gatt.connect();
+
+    const service = await server.getPrimaryService(SERVICE_UUID);
+
+    tempChar  = await service.getCharacteristic(TEMP_UUID);
+    m1Char    = await service.getCharacteristic(MOSFET1_UUID);
+    m2Char    = await service.getCharacteristic(MOSFET2_UUID);
+
+    // Subscribe temperature notification
+    await tempChar.startNotifications();
+    tempChar.addEventListener('characteristicvaluechanged', onTempUpdate);
+
+    connected = true;
+    document.getElementById('btnConnect').textContent = '⬡ DISCONNECT';
+    document.getElementById('btnConnect').classList.add('connected');
+    document.getElementById('btn1').disabled = false;
+    document.getElementById('btn2').disabled = false;
+    setStatus(true, 'เชื่อมต่อแล้ว: ' + device.name);
+    log('เชื่อมต่อสำเร็จ!', 'ok');
+
+  } catch (err) {
+    log('Error: ' + err.message, 'err');
+  }
+}
+
+function disconnect() {
+  if (device && device.gatt.connected) {
+    device.gatt.disconnect();
+  }
+}
+
+function onDisconnect() {
+  connected = false;
+  document.getElementById('btnConnect').textContent = '⬡ CONNECT BLUETOOTH';
+  document.getElementById('btnConnect').classList.remove('connected');
+  document.getElementById('btn1').disabled = true;
+  document.getElementById('btn2').disabled = true;
+  document.getElementById('tempVal').innerHTML = '--<span class="temp-unit">°C</span>';
+  setStatus(false, 'หลุดการเชื่อมต่อ');
+  log('หลุดการเชื่อมต่อ — MOSFET ปิดอัตโนมัติ (safety)', 'err');
+
+  // reset UI
+  state1 = false; state2 = false;
+  updateMosfetUI(1, false);
+  updateMosfetUI(2, false);
+}
+
+function onTempUpdate(e) {
+  const view = e.target.value;
+  const temp = view.getFloat32(0, true); // little-endian
+  const el = document.getElementById('tempVal');
+  el.innerHTML = temp.toFixed(1) + '<span class="temp-unit">°C</span>';
+
+  // Color feedback
+  el.className = 'temp-value';
+  if (temp > 26) el.classList.add('warm');
+  if (temp > 28) el.classList.add('hot');
+}
+
+async function toggleMosfet(num) {
+  if (!connected) return;
+  try {
+    if (num === 1) {
+      state1 = !state1;
+      await m1Char.writeValue(new Uint8Array([state1 ? 1 : 0]));
+      updateMosfetUI(1, state1);
+      log(`MOSFET1 (Peltier): ${state1 ? 'ON' : 'OFF'}`, state1 ? 'ok' : 'info');
+    } else {
+      state2 = !state2;
+      await m2Char.writeValue(new Uint8Array([state2 ? 1 : 0]));
+      updateMosfetUI(2, state2);
+      log(`MOSFET2 (Pump): ${state2 ? 'ON' : 'OFF'}`, state2 ? 'ok' : 'info');
+    }
+  } catch (err) {
+    log('Write error: ' + err.message, 'err');
+  }
+}
+
+function updateMosfetUI(num, isOn) {
+  const btn  = document.getElementById('btn' + num);
+  const card = document.getElementById('card' + num);
+  btn.textContent = isOn ? 'ON' : 'OFF';
+  btn.className = 'toggle-btn' + (isOn ? ' on' : '');
+  card.className = 'mosfet-card' + (isOn ? ' active' : '');
+}
+</script>
+
+</body>
+</html>
